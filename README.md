@@ -1,24 +1,19 @@
 # CareerGraph — CognoDB Graph Database Application
 
-CareerGraph is a small, production-minded web application that turns a candidate's existing skills into a graph-powered learning path for a target software career.
+CareerGraph is a web application that helps users find the skills they need to develop for a target software career. It uses CognoDB as a graph database to connect roles, skills, prerequisites, and learning resources.
 
-Built for the **Wexa AI CognoDB take-home assignment**.
+Built for the **Wexa AI CognoDB Take-Home Assignment**.
 
-## Why this use case?
+## How It Works
 
-Career planning is fundamentally about relationships: a role requires skills, skills have prerequisites, and skills connect to learning resources. Those relationships become more useful as the graph grows.
-
-A relational schema could store the same entities, but queries such as "which prerequisite skills are connected to this role through one or two hops, excluding what I already know?" require several joins and recursive-query logic. In a graph, that is a direct relationship traversal.
-
-## What the app does
-
-1. Choose a target role.
+1. Select a target role.
 2. Select the skills you already know.
-3. CareerGraph traverses the CognoDB graph to find missing required/prerequisite skills.
-4. Each recommendation can expose a learning resource.
-5. The graph explorer visualizes connected skills.
+3. CareerGraph checks the role's required skills and their prerequisites.
+4. Skills that are still missing are shown as recommendations.
+5. Related learning resources can be viewed for recommended skills.
+6. The graph explorer shows how skills are connected.
 
-## Data model
+## Graph Data Model
 
 ```mermaid
 graph LR
@@ -29,175 +24,54 @@ graph LR
 
 ### Nodes
 
-- `Role`: target career, level, description
-- `Skill`: skill name, category, importance
-- `Resource`: title, URL, resource type
+* `Role` — target career, level, and description
+* `Skill` — skill name, category, and importance
+* `Resource` — learning resource title, URL, and type
 
 ### Relationships
 
-- `(:Role)-[:REQUIRES]->(:Skill)`
-- `(:Skill)-[:PREREQUISITE_OF]->(:Skill)`
-- `(:Skill)-[:HAS_RESOURCE]->(:Resource)`
+* `(:Role)-[:REQUIRES]->(:Skill)`
+* `(:Skill)-[:PREREQUISITE_OF]->(:Skill)`
+* `(:Skill)-[:HAS_RESOURCE]->(:Resource)`
+
+## Tech Stack
+
+* Node.js
+* Express.js
+* CognoDB
+* Neo4j JavaScript Driver
+* HTML, CSS, JavaScript
+* Docker
 
 ## Architecture
 
 ```text
 Browser
-  │
-  ▼
+   │
+   ▼
 Express API
-  │
-  ├── validation / error handling
-  │
-  ▼
-Neo4j official JS driver
-  │
-  ▼
-CognoDB Cloud (openCypher over Bolt)
+   │
+   ▼
+Neo4j JavaScript Driver
+   │
+   ▼
+CognoDB
 ```
 
-The database layer is isolated in `src/db.js`; the UI is a static frontend under `public/`.
+The database connection is handled in `src/db.js`, while the frontend is inside `public/`.
 
-## Requirements covered
+## Main Graph Query
 
-- Thoughtful labeled nodes, typed relationships and properties.
-- Realistic seed data in `seed.js`.
-- Parameterized Cypher through the official Neo4j driver.
-- Multi-hop traversal using `[:PREREQUISITE_OF*0..2]`.
-- A graph-native query that is awkward in a traditional relational schema.
-- Functional web UI with loading, empty and database-error states.
-- Environment-based connection details.
-- Graceful API failure when CognoDB is unreachable.
-- Included Dockerfile for straightforward deployment.
-- Included `cypher/queries.cypher` with the main queries documented.
-
-## Local setup
-
-### 1. Create a CognoDB instance
-
-Create an account at `https://console.cognodb.com/signup`, create a free `c0` instance, and copy the generated password when it is displayed. The assignment specifies a connection URI like:
-
-```text
-bolt+s://<instance-id>.databases.cognodb.cloud
-```
-
-### 2. Configure environment variables
-
-```bash
-cp .env.example .env
-```
-
-Then fill in:
-
-```env
-COGNODB_URI=bolt+s://<instance-id>.databases.cognodb.cloud
-COGNODB_USER=cognodb
-COGNODB_PASSWORD=your-generated-password
-PORT=3000
-```
-
-Never commit `.env`.
-
-### 3. Install dependencies
-
-```bash
-npm install
-```
-
-### 4. Load seed data
-
-```bash
-npm run seed
-```
-
-The seed creates constraints, clears the existing graph, and loads roles, skills, prerequisites and resources.
-
-> `npm run seed` is intentionally destructive for this small assignment database. Do not run it against unrelated production data.
-
-### 5. Start the application
-
-```bash
-npm start
-```
-
-Open `http://localhost:3000`.
-
-For development:
-
-```bash
-npm run dev
-```
-
-For a quick syntax check:
-
-```bash
-npm run check
-```
-
-## Deployment
-
-The included `Dockerfile` works on free/container-friendly hosts such as Render.
-
-Set these environment variables on the host:
-
-- `COGNODB_URI`
-- `COGNODB_USER`
-- `COGNODB_PASSWORD`
-- `NODE_ENV=production`
-
-Build/start commands:
-
-```text
-Build: npm ci
-Start: npm start
-```
-
-After deployment, keep the CognoDB instance running as requested by the assignment.
-
-## API
-
-### `GET /api/health`
-
-Checks connectivity with a minimal parameter-free query.
-
-### `GET /api/roles`
-
-Returns all target roles and their required skills.
-
-### `GET /api/roles/:slug`
-
-Returns role details, skills and related learning resources.
-
-### `POST /api/recommendations`
-
-Example:
-
-```json
-{
-  "roleSlug": "fullstack-developer",
-  "currentSkills": ["html", "css", "javascript"]
-}
-```
-
-Returns missing connected skills, ordered by importance.
-
-### `GET /api/skills/:slug/graph`
-
-Returns a compact graph view around a skill.
-
-## Main graph query
-
-The core recommendation traversal is:
+The recommendation system uses graph traversal to find required skills and their prerequisites:
 
 ```cypher
 MATCH (r:Role {slug: $roleSlug})-[:REQUIRES]->(target:Skill)
 OPTIONAL MATCH (target)-[:PREREQUISITE_OF*0..2]->(downstream:Skill)
-...
 ```
 
-The `$roleSlug` and `$currentSkills` values are passed as driver parameters; no user input is concatenated into Cypher.
+The role slug and current skills are passed as parameters to the database instead of being directly inserted into the query.
 
-## Project structure
+## Project Structure
 
 ```text
 careergraph-cognodb/
@@ -220,23 +94,121 @@ careergraph-cognodb/
 └── server.js
 ```
 
-## UI preview
+## Local Setup
 
-See [`docs/ui-preview.svg`](docs/ui-preview.svg).
+### 1. Configure CognoDB
 
-## Submission checklist
+Create a CognoDB instance and get the connection details.
 
-- [ ] Push this repository to GitHub.
-- [ ] Add CognoDB credentials only to the deployment environment.
-- [ ] Run the seed script against the CognoDB instance.
-- [ ] Deploy the application and add the hosted demo URL to the submission email.
-- [ ] Record a short walkthrough showing role selection, recommendations and graph exploration.
-- [ ] Keep the CognoDB instance running until the hiring team responds.
+Create a `.env` file in the project root:
 
-## Assignment submission
+```env
+COGNODB_URI=bolt+s://<your-instance-host>
+COGNODB_USER=cognodb
+COGNODB_PASSWORD=your-generated-password
+PORT=3000
+```
 
-The assignment asks candidates to submit the GitHub repository URL to `hr@wexa.ai` with subject:
+Do not commit `.env` to GitHub.
 
-`CognoDB Assignment 2 – JAVED AHMAD`
+### 2. Install Dependencies
 
-It also asks for a hosted demo link and short screen recording.
+```bash
+npm install
+```
+
+### 3. Seed the Database
+
+```bash
+npm run seed
+```
+
+This creates the required graph data, including roles, skills, prerequisites, and learning resources.
+
+> The seed script clears the existing graph before inserting the sample data.
+
+### 4. Start the Application
+
+```bash
+npm start
+```
+
+Open:
+
+```text
+http://localhost:3000
+```
+
+For development:
+
+```bash
+npm run dev
+```
+
+## API
+
+### `GET /api/health`
+
+Checks the database connection.
+
+### `GET /api/roles`
+
+Returns the available target roles and their required skills.
+
+### `GET /api/roles/:slug`
+
+Returns details for a specific role.
+
+### `POST /api/recommendations`
+
+Example request:
+
+```json
+{
+  "roleSlug": "fullstack-developer",
+  "currentSkills": ["html", "css", "javascript"]
+}
+```
+
+Returns the missing skills based on the selected role and existing skills.
+
+### `GET /api/skills/:slug/graph`
+
+Returns the graph data connected to a skill.
+
+## Deployment
+
+The project includes a `Dockerfile` and can be deployed to a container-based hosting platform.
+
+Set these environment variables on the deployment platform:
+
+```text
+COGNODB_URI
+COGNODB_USER
+COGNODB_PASSWORD
+NODE_ENV=production
+```
+
+Build:
+
+```bash
+npm ci
+```
+
+Start:
+
+```bash
+npm start
+```
+
+## Submission
+
+**Assignment:** CognoDB Assignment 2
+**Candidate:** JAVED AHMAD
+
+The final submission includes:
+
+* GitHub repository
+* Hosted application
+* Short walkthrough video
+* CognoDB instance with the seeded graph data
