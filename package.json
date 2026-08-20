@@ -1,0 +1,21 @@
+{
+  "name": "careergraph-cognodb",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A polished graph-powered career learning explorer built for the Wexa AI CognoDB take-home assignment.",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "seed": "node seed.js",
+    "check": "node --check server.js && node --check seed.js && node --check src/db.js && node --check public/app.js"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "express": "^5.1.0",
+    "neo4j-driver": "^6.0.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
