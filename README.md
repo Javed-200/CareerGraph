@@ -200,15 +200,3 @@ Start:
 ```bash
 npm start
 ```
-
-## Submission
-
-**Assignment:** CognoDB Assignment 2
-**Candidate:** JAVED AHMAD
-
-The final submission includes:
-
-* GitHub repository
-* Hosted application
-* Short walkthrough video
-* CognoDB instance with the seeded graph data
